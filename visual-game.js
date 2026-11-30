@@ -1,8 +1,43 @@
 'use strict';
 const $ = s => document.querySelector(s);
-const vp = $('#viewport'), scene = $('#scene'), art = $('#artwork');
-const W = 1437, H = 1094, ROUND_SECONDS = 120, TARGET_COUNT = 16;
-let round = [], previous = [], found = new Set(), selected = null;
+const vp = $('#viewport'), scene = $('#scene'), markers = $('#markers');
+let art = $('#artwork');
+const ROUND_SECONDS = 120, TARGET_COUNT = 16;
+const boards = [
+  {name:'Pasar Komuniti', width:1437, height:1094, targets:TARGETS, image:art},
+  {name:'Pesta Taman Tasik', width:1448, height:1086, targets:LAKESIDE_TARGETS,
+    src:'lakeside-festival.webp', alt:'Pesta komuniti di taman tasik dengan gerai batik, taman dan laluan pejalan kaki.'},
+];
+let board = boards[0], boardIndex = -1, switching = false;
+const previous = boards.map(() => []);
+let round = [], found = new Set(), selected = null;
+
+async function loadArtwork(nextBoard) {
+  if (nextBoard.image) return nextBoard.image;
+  if (!nextBoard.loading) {
+    const img = new Image(nextBoard.width, nextBoard.height);
+    img.id = 'artwork';
+    img.alt = nextBoard.alt;
+    img.draggable = false;
+    img.src = nextBoard.src;
+    nextBoard.loading = img.decode().then(() => {
+      nextBoard.image = img;
+      return img;
+    }).finally(() => { nextBoard.loading = null; });
+  }
+  return nextBoard.loading;
+}
+
+function showBoard(nextBoard, image) {
+  board = nextBoard;
+  if (image !== art) {
+    art.replaceWith(image);
+    art = image;
+  }
+  scene.style.width = board.width + 'px';
+  scene.style.height = board.height + 'px';
+  markers.setAttribute('viewBox', `0 0 ${board.width} ${board.height}`);
+}
 let phase = 'loading', startedAt = 0, finishedAt = 0, deadline = null;
 let scale = 1, x = 0, y = 0, ready = false, roundUntimed = false;
 let wrongTimes = [], blockedUntil = 0, lastAttempt = -Infinity, answersShown = false;
@@ -16,10 +51,10 @@ const shuffle = items => {
   }
   return copy;
 };
-function sampleTargets(last = []) {
+function sampleTargets(targets, last = []) {
   const chosen = [], groups = new Set();
   for (const [level, count] of [['easy', 4], ['medium', 6], ['hard', 6]]) {
-    const pool = shuffle(TARGETS.filter(t => t.level === level));
+    const pool = shuffle(targets.filter(t => t.level === level));
     const ordered = [...pool.filter(t => !last.includes(t.id)), ...pool.filter(t => last.includes(t.id))];
     for (const item of ordered) {
       if (chosen.filter(t => t.level === level).length >= count) break;
@@ -34,9 +69,9 @@ function hit(item, px, py) {
   return px >= a && px <= a+w && py >= b && py <= b+h;
 }
 function say(message) { $('#feedback').textContent = message; }
-function fitScale() { return Math.min(vp.clientWidth/W, vp.clientHeight/H); }
+function fitScale() { return Math.min(vp.clientWidth/board.width, vp.clientHeight/board.height); }
 function draw() {
-  const sw = W*scale, sh = H*scale;
+  const sw = board.width*scale, sh = board.height*scale;
   x = sw <= vp.clientWidth ? (vp.clientWidth-sw)/2 : Math.max(vp.clientWidth-sw, Math.min(0,x));
   y = sh <= vp.clientHeight ? (vp.clientHeight-sh)/2 : Math.max(vp.clientHeight-sh, Math.min(0,y));
   scene.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
@@ -108,15 +143,36 @@ $('#modal form').addEventListener('submit', e => {
 $('#modal').addEventListener('cancel', e => {
   if (phase === 'loading' || phase === 'ready') e.preventDefault();
 });
-function start() {
-  if (!ready) return;
+async function start() {
+  if (!ready || switching) return;
+  switching = true;
+  $('#restart').disabled = true;
+  $('#untimed').disabled = true;
+  const index = boardIndex < 0 ? Math.floor(Math.random()*boards.length) : (boardIndex+1)%boards.length;
+  const nextBoard = boards[index];
+  say('Memuatkan ilustrasi…');
+  let image;
+  try {
+    image = await loadArtwork(nextBoard);
+  } catch {
+    if (phase === 'playing') $('#untimed').checked = roundUntimed;
+    say('Ilustrasi tidak dapat dimuatkan. Tekan Pusingan baharu untuk cuba lagi.');
+    return;
+  } finally {
+    switching = false;
+    $('#restart').disabled = false;
+    $('#untimed').disabled = false;
+  }
   if ($('#modal').open) $('#modal').close();
-  round = sampleTargets(previous); previous = round.map(t => t.id);
+  showBoard(nextBoard, image);
+  boardIndex = index;
+  round = sampleTargets(board.targets, previous[index]);
+  previous[index] = round.map(t => t.id);
   found = new Set(); selected = null; phase = 'playing'; answersShown = false;
   startedAt = Date.now(); finishedAt = 0; roundUntimed = $('#untimed').checked;
   deadline = roundUntimed ? null : startedAt + ROUND_SECONDS*1000;
   wrongTimes = []; blockedUntil = 0; lastAttempt = -Infinity; pointers.clear(); gesture = null;
-  $('#answers').hidden = true; $('#answers').textContent = 'Lihat jawapan'; $('#round-label').textContent = 'Cari 16 orang';
+  $('#answers').hidden = true; $('#answers').textContent = 'Lihat jawapan'; $('#round-label').textContent = board.name;
   renderTargets(); renderMarkers(); fit(); tick();
   say('Cari mana-mana gambar sasaran. Zum untuk melihat butiran kecil.');
   budgetCount('cari_kenali');
@@ -134,7 +190,7 @@ function end(won) {
     'Main lagi →',start,true,`Dijumpai: ${found.size}/${round.length} · Masa: ${elapsed}`);
 }
 function choose(px,py) {
-  if (phase !== 'playing') return;
+  if (switching || phase !== 'playing') return;
   tick(); if (phase !== 'playing') return;
   const now = Date.now();
   if (now < blockedUntil) { say('Perhatikan gambar dahulu. Cuba lagi sebentar lagi.'); return; }
@@ -154,6 +210,7 @@ function choose(px,py) {
   if (found.size === round.length) end(true);
 }
 function tick() {
+  if (switching) return;
   $('#timerDisplay').classList.remove('urgent');
   if (phase === 'playing') {
     if (deadline) {
@@ -176,7 +233,7 @@ $('#untimed').onchange = () => {
 };
 $('#in').onclick=()=>zoom(1.3); $('#out').onclick=()=>zoom(1/1.3); $('#fit').onclick=fit;
 $('#answers').onclick=()=>{
-  if (!['won','expired'].includes(phase)) return;
+  if (switching || !['won','expired'].includes(phase)) return;
   answersShown = !answersShown; renderMarkers(); fit();
   $('#answers').textContent = answersShown ? 'Tutup jawapan' : 'Lihat jawapan';
   say(answersShown ? 'Nombor pada ilustrasi sepadan dengan nombor gambar sasaran.' : 'Cuba pusingan baharu untuk pilihan gambar seterusnya.');
@@ -253,7 +310,7 @@ async function readCount() { try {const r=await fetch(COUNTER_BASE+'cari_kenali.
 function initialise() {
   if(ready) return; ready=true; phase='ready'; fit();
   showDialog('Mata tajam, misi baharu.',
-    'Cari 16 orang dalam ilustrasi Belanjawan. Perhatikan pakaian, aksesori dan gaya setiap orang. Zum untuk melihat lebih dekat.\n\nMasa anda: 2 minit. Aktifkan pilihan di bawah jika mahu bermain tanpa had masa.',
+    'Cari 16 orang dalam ilustrasi Belanjawan. Ilustrasi bertukar setiap pusingan. Perhatikan pakaian, aksesori dan gaya setiap orang. Zum untuk melihat lebih dekat.\n\nMasa anda: 2 minit. Aktifkan pilihan di bawah jika mahu bermain tanpa had masa.',
     'Mula mencari →',start);
   const label=document.createElement('label'), option=document.createElement('input');
   option.type='checkbox'; option.checked=$('#untimed').checked; option.onchange=()=>{$('#untimed').checked=option.checked;};
