@@ -297,16 +297,13 @@ $('#fullscreen').onclick=async()=>{
 };
 function syncFullscreen() { const active=!!(document.fullscreenElement||document.webkitFullscreenElement); $('#fullscreen').setAttribute('aria-pressed',String(active)); $('#fullscreen span').textContent=active?'Keluar skrin penuh':'Skrin penuh'; requestAnimationFrame(fit); }
 document.addEventListener('fullscreenchange',syncFullscreen); document.addEventListener('webkitfullscreenchange',syncFullscreen);
-// Preserve the existing shared game counter; counter failures never block play.
-const COUNTER_BASE='https://belanjawan-2027-games-default-rtdb.asia-southeast1.firebasedatabase.app/counters/';
-function displayCount(value) { $('[data-count="cari_kenali"]').textContent=new Intl.NumberFormat('ms-MY').format(value); }
+// Count a round only after it successfully starts, within the selected event.
 async function budgetCount(key) {
-  try {
-    const r=await fetch(COUNTER_BASE+key+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({'.sv':{increment:1}})});
-    if(r.ok) displayCount(await r.json());
-  } catch { /* Optional statistics. */ }
+  try { await BudgetEvents.increment(key); } catch { /* Optional statistics never block play. */ }
 }
-async function readCount() { try {const r=await fetch(COUNTER_BASE+'cari_kenali.json',{cache:'no-store'}); if(r.ok) displayCount((await r.json())||0);}catch{ /* Optional statistics. */ } }
+async function readCount() {
+  try { await BudgetEvents.read('cari_kenali'); } catch { $('[data-count="cari_kenali"]').textContent='Tidak tersedia'; }
+}
 function initialise() {
   if(ready) return; ready=true; phase='ready'; fit();
   showDialog('Mata tajam, misi baharu.',

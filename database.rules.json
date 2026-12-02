@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "counters": {
+      ".read": true,
+      "$counter": {
+        ".write": "$counter.matches(/^((kl|kampar|papar)_)?(visitors|cari_kenali|cari_perbezaan|tekan_jawab|teka_cari_kata)$/) && newData.exists()",
+        ".validate": "newData.isNumber() && ((!data.exists() && newData.val() == 1) || (data.exists() && newData.val() == data.val() + 1))"
+      }
+    }
+  }
+}
