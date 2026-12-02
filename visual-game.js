@@ -7,6 +7,8 @@ const boards = [
   {name:'Pasar Komuniti', width:1437, height:1094, targets:TARGETS, image:art},
   {name:'Pesta Taman Tasik', width:1448, height:1086, targets:LAKESIDE_TARGETS,
     src:'lakeside-festival.webp', alt:'Pesta komuniti di taman tasik dengan gerai batik, taman dan laluan pejalan kaki.'},
+  {name:'Pasar Malam', width:1448, height:1086, targets:NIGHT_MARKET_TARGETS,
+    src:'night-market.webp', alt:'Pasar malam dengan gerai makanan, batik dan lampu tanglung di pekan warisan.'},
 ];
 let board = boards[0], boardIndex = -1, switching = false;
 const previous = boards.map(() => []);
