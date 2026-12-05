@@ -66,4 +66,24 @@
 <footer><a href="landing.html">← Menu utama</a><span>Jumlah dimainkan: <b data-count="cari_kenali">—</b></span><span class="copyright">© 2026 IBJ. All rights reserved. Made by IBJ.</span></footer>
 <dialog id="modal" aria-labelledby="modalTitle" aria-describedby="modalText"><form method="dialog"><span class="eyebrow">CARI &amp; KENALI</span><h2 id="modalTitle">Mata tajam, misi baharu.</h2><p id="modalText"></p><div id="summary"></div><div class="dialog-actions"><button id="dialog-secondary" value="close">Kembali</button><button id="dialog-primary" class="primary" value="play">Mula mencari →</button></div></form></dialog>
 <noscript>Aktifkan JavaScript untuk memainkan permainan ini.</noscript>
+<script>
+(() => {
+  const home = 'https://ismailyjoe.github.io/belanjawan-2027-game/';
+  const events = new Map([['kl','kl.html'],['manjung','kampar.html'],['papar','papar.html']]);
+  let page = events.get(new URLSearchParams(location.search).get('event'));
+  if (!page && document.referrer) {
+    try {
+      const previous = new URL(document.referrer);
+      page = [...events.values()].find(file => previous.origin + previous.pathname === home + file);
+    } catch {}
+  }
+  const picker = home + 'landing.html';
+  for (const link of document.querySelectorAll('a[href]')) {
+    if (link.href === picker) {
+      link.href = home + (page || 'landing.html');
+      link.target = '_self';
+    }
+  }
+})();
+</script>
 </body></html>
