@@ -3,6 +3,7 @@ const $ = s => document.querySelector(s);
 const vp = $('#viewport'), scene = $('#scene'), markers = $('#markers');
 let art = $('#artwork');
 const ROUND_SECONDS = 120, TARGET_COUNT = 16;
+const WIN_TITLE = 'Mata anda memang tajam!';
 const boards = [
   {name:'Pasar Komuniti', width:1437, height:1094, targets:TARGETS, image:art},
   {name:'Pesta Taman Tasik', width:1448, height:1086, targets:LAKESIDE_TARGETS,
@@ -183,12 +184,12 @@ function end(won) {
   if (phase !== 'playing') return;
   finishedAt = deadline ? Math.min(Date.now(),deadline) : Date.now(); phase = won ? 'won' : 'expired';
   deadline = null; selected = null;
-  $('#round-label').textContent = won ? 'Misi selesai!' : 'Pusingan tamat';
+  $('#round-label').textContent = won ? WIN_TITLE : 'Pusingan tamat';
   $('#answers').hidden = false; renderTargets(); tick();
   const elapsed = formatTime(Math.floor((finishedAt-startedAt)/1000));
-  say(won ? 'Tahniah! Kesemua 16 orang dijumpai.' : 'Masa tamat. Lihat jawapan atau cuba pusingan baharu.');
-  showDialog(won ? 'Mata anda memang tajam!' : 'Masa tamat',
-    won ? 'Kesemua 16 orang telah dijumpai. Cuba pusingan seterusnya dengan pilihan gambar baharu.' : 'Masih ada gambar yang belum ditemui. Anda boleh semak lokasinya sebelum mencuba lagi.',
+  say(won ? `${WIN_TITLE} Kesemua ${round.length} orang dijumpai.` : 'Masa tamat. Lihat jawapan atau cuba pusingan baharu.');
+  showDialog(won ? WIN_TITLE : 'Masa tamat',
+    won ? `Kesemua ${round.length} orang telah dijumpai. Cuba pusingan seterusnya dengan pilihan gambar baharu.` : 'Masih ada gambar yang belum ditemui. Anda boleh semak lokasinya sebelum mencuba lagi.',
     'Main lagi →',start,true,`Dijumpai: ${found.size}/${round.length} · Masa: ${elapsed}`);
 }
 function choose(px,py) {
