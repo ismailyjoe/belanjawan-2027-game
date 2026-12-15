@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Cari dan Kenali VR | Belanjawan 2027</title>
+<script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+<script src="targets.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11372f;color:#fff;font:15px system-ui,sans-serif}.ui{position:fixed;z-index:4;top:12px;left:12px;width:min(316px,calc(100vw - 24px));background:#102e2bf4;border:1px solid #547c70;border-radius:15px;padding:12px;box-shadow:0 10px 34px #0005}.ui h1{color:#ffe19a;font-size:22px;margin:0}.sub{margin:4px 0 8px;color:#d6e9dc;font-size:12px}.stats{font-size:18px;font-weight:750}.row{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.row button{padding:7px 9px;background:#245348;border:1px solid #61897b;border-radius:7px;color:white;font:inherit;font-size:13px;cursor:pointer}.row button:focus-visible{outline:3px solid #f9db89}.row button.primary{background:#ffe19a;color:#112d28;font-weight:750}.row label{align-self:center;font-size:12px}.portraits{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-top:8px}.portraits button{position:relative;min-width:0;aspect-ratio:1;background:#224d43;border:1px solid #719084;border-radius:4px;padding:0;overflow:hidden}.portraits button.current{outline:2px solid #ffe19a}.portraits button.found{opacity:.56}.portraits button.found::after{content:'✓';position:absolute;right:0;bottom:0;color:#06271e;background:#8de8ba;font-weight:bold;padding:0 3px}.portraits canvas{width:100%;height:100%;object-fit:contain}.msg{min-height:1.45em;color:#ffe19a;margin:8px 0 4px;font-weight:650;font-size:13px}.hint{font-size:12px;line-height:1.35;margin:4px 0 0}.collapse{float:right;color:white;background:#245348;border:1px solid #61897b;border-radius:8px;font-size:18px;min-width:32px}.done{position:fixed;z-index:5;bottom:15px;left:50%;transform:translateX(-50%);background:#102e2b;border:2px solid #ffe19a;color:#ffe19a;font-weight:bold;text-align:center;border-radius:14px;padding:13px 20px;max-width:91vw}.immersive .ui,.immersive .done{display:none}.ui a{color:#d1eee1}.loading{position:fixed;z-index:6;right:18px;bottom:18px;background:#102e2b;border-radius:8px;padding:9px 13px}@media(max-width:760px){.ui{top:auto;bottom:10px;left:10px;width:min(307px,calc(100vw - 70px));padding:9px}.ui h1{font-size:17px}.sub{margin:2px 0 5px}.hint{display:none}.portraits button{max-height:31px}.done{top:12px;bottom:auto}.loading{top:12px;bottom:auto}}
+</style></head><body>
+<aside id="desktop" class="ui" aria-label="Kawalan permainan"><button class="collapse" id="collapse" aria-label="Buka atau tutup panel pencarian" aria-expanded="true">−</button><div style="background:#fff;border-radius:8px;padding:7px 9px;margin:0 43px 7px 0;height:46px"><img src="brand.webp" alt="Belanjawan 2027" style="height:100%;max-width:100%;object-fit:contain"></div><h1>Cari dan Kenali VR</h1><p class="sub" id="venue">Belanjawan 2027 · Cabaran 16 orang</p><div id="desktop-body">
+<div class="stats" id="stats">0 / 16 · 2:00</div>
+<div class="row"><button class="primary" id="start">Mula</button><label><input id="untimed" type="checkbox"> Tanpa had masa</label></div>
+<div class="row" aria-label="Kawalan tempat"><button id="front">Hadapan</button><button id="back">Belakang</button><button id="minus">Zum −</button><button id="plus">Zum +</button></div><div class="row" aria-label="Kawalan gambar"><button id="left" aria-label="Kiri">←</button><button id="right" aria-label="Kanan">→</button><button id="up" aria-label="Atas">↑</button><button id="down" aria-label="Bawah">↓</button><button id="reset">Muat skrin</button></div>
+<div id="portraits" class="portraits" aria-label="Gambar sasaran"></div>
+<p class="msg" id="feedback" role="status">Cari 16 orang dari semua sudut.</p><p class="hint">Cari dalam dua foto. Ketik orang yang sepadan. Dalam VR, halakan pengawal dan tekan picu.</p>
+<a href="../landing.html">← Menu utama</a></div></aside>
+<div class="loading" id="loading">Memuatkan orang ramai…</div><div class="done" id="banner" hidden role="status"></div>
+<a-scene id="scene" background="color:#accec5" renderer="antialias:true; colorManagement:true" webxr="referenceSpaceType: local" xr-mode-ui="enabled: true; enterAREnabled:false" fog="type:linear; color:#b5d8d5; near:18; far:48">
+<a-entity light="type:hemisphere; color:#f1fff0; groundColor:#7c8186; intensity:1.7"></a-entity><a-entity light="type:directional; color:#fff0cf; intensity:1.9" position="-3 9 4"></a-entity>
+<a-plane rotation="-90 0 0" width="90" height="90" color="#426e63" material="roughness: 1"></a-plane>
+<a-entity id="photo"></a-entity><a-entity id="panel" position="0 .52 -3.13"></a-entity>
+<a-entity id="rig" position="0 0 .20">
+<a-entity id="pivot" position="0 1.60 0" rotation="0 0 0"><a-camera position="0 0 0" camera="fov:65" wasd-controls="enabled:false" look-controls="pointerLockEnabled:false"></a-camera></a-entity>
+<a-entity laser-controls="hand:left" raycaster="objects: .interactive; far:10; interval:45" line="color:#ffe19a; opacity:.8"></a-entity>
+<a-entity laser-controls="hand:right" raycaster="objects: .interactive; far:10; interval:45" line="color:#ffe19a; opacity:.8"></a-entity>
+</a-entity><a-entity id="mouse" cursor="rayOrigin:mouse; fuse:false" raycaster="objects:.interactive; far:10"></a-entity>
+</a-scene>
+<script>
+'use strict';
+// Game assets feature only fictional people in AI-generated artwork.
+const T=AFRAME.THREE, $=id=>document.getElementById(id), scene=$('scene'), photo=$('photo'), hud=$('panel');
+const IMAGE_FILES=['depan.jpg','belakang.jpg'];
+const LOCATIONS=['Hadapan','Belakang'];
+const WIN='Mata anda memang tajam!', DURATION=120;
+const state={ready:false,side:0,phase:'ready',found:new Set(),focus:0,active:[],previous:[[],[]],until:null,untimed:false,zoom:1,ox:0,oy:0,flash:null,last:0,blocked:0,wrong:[],message:'Tekan MULA untuk mencari.',rendered:'',portraits:'',dark:false};
+let assets,logo,photoTexture, photoCtx, photoCanvas, hudTexture, hudCtx, scaleFit, gameButtons=[];
+const random=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
+function selectRound(candidates,last){
+ const fresh=random(candidates.filter(t=>!last.includes(t.id))), prior=random(candidates.filter(t=>last.includes(t.id)));
+ return [...fresh,...prior].slice(0,8);
+}
+function pickHit(side,u,v,list){return list.find(t=>t.side===side&&u>=t.hit[0]&&u<=t.hit[0]+t.hit[2]&&v>=t.hit[1]&&v<=t.hit[1]+t.hit[3]);}
+function media(src){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src;});}
+function time(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function sec(){return state.until===null?DURATION:Math.max(0,Math.ceil((state.until-Date.now())/1000));}
+function refreshRays(){for(const el of document.querySelectorAll('[raycaster]'))el.components.raycaster?.refreshObjects();}
+function drawCrop(ctx,t,x,y,w,h){
+ const im=assets[t.side];
+ const [u,v,du,dv]=t.crop, sw=du*im.naturalWidth, sh=dv*im.naturalHeight;
+ const f=Math.min(w/sw,h/sh);
+ ctx.drawImage(im,u*im.naturalWidth,v*im.naturalHeight,sw,sh,x+(w-sw*f)/2,y+(h-sh*f)/2,sw*f,sh*f);
+}
+function initialPhoto(){
+ const R=3.03, half=.665, W=2*half*R, H=W*2/3, middle=2.36;
+ const vertices=[],uv=[],indices=[],n=64;
+ for(let i=0;i<=n;i++){
+  const u=i/n, a=(u*2-1)*half, x=R*Math.sin(a), z=-R*Math.cos(a);
+  vertices.push(x,middle-H/2,z,x,middle+H/2,z); uv.push(u,0,u,1);
+  if(i<n){const k=i*2;indices.push(k,k+2,k+3,k,k+3,k+1);}
+ }
+ const geom=new T.BufferGeometry();
+ geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ geom.setIndex(indices);
+ photoCanvas=document.createElement('canvas');photoCanvas.width=1536;photoCanvas.height=1024;photoCtx=photoCanvas.getContext('2d');
+ photoTexture=new T.CanvasTexture(photoCanvas);photoTexture.colorSpace=T.SRGBColorSpace;
+ const material=new T.MeshBasicMaterial({map:photoTexture,side:T.DoubleSide});
+ photo.setObject3D('mesh',new T.Mesh(geom,material));photo.classList.add('interactive');
+ photo.addEventListener('click',ev=>{
+  if(!ev.detail?.intersection?.uv)return;
+  const {x,y}=ev.detail.intersection.uv;
+  clickAt(state.ox+x/state.zoom,state.oy+(1-y)/state.zoom);
+ });
+}
+function paintPhoto(){
+ if(!assets)return;
+ const c=photoCtx,w=photoCanvas.width,h=photoCanvas.height;
+ c.drawImage(assets[state.side],0,0,w,h);
+ for(const t of state.active){
+  if(t.side!==state.side||!state.found.has(t.id))continue;
+  const [x,y,ww,hh]=t.hit;
+  c.strokeStyle='#79f3ba';c.lineWidth=6;c.beginPath();c.ellipse((x+ww/2)*w,(y+hh/2)*h,Math.max(13,ww*w*.66),Math.max(16,hh*h*.63),0,0,Math.PI*2);c.stroke();
+ }
+ if(state.flash){
+  const {side,x,y}=state.flash;
+  if(side===state.side){c.strokeStyle='#fff2c3';c.lineWidth=5;c.beginPath();c.arc(x*w,y*h,19,0,Math.PI*2);c.stroke();}
+ }
+ photoTexture.repeat.set(1/state.zoom,1/state.zoom);
+ photoTexture.offset.set(state.ox,1-state.oy-1/state.zoom);photoTexture.needsUpdate=true;
+}
+function side(n){state.side=n;state.zoom=1;state.ox=0;state.oy=0;state.flash=null;paintPhoto();draw();}
+function zoom(d){
+ const prev=state.zoom;state.zoom=Math.max(1,Math.min(3,prev+d));
+ const off=(1/prev-1/state.zoom)/2;
+ state.ox+=off;state.oy+=off;fitOffsets();paintPhoto();draw();
+}
+function fitOffsets(){const max=1-1/state.zoom;state.ox=Math.max(0,Math.min(max,state.ox));state.oy=Math.max(0,Math.min(max,state.oy));}
+function pan(dx,dy){
+ if(state.zoom===1){state.message='Zum masuk dahulu untuk alih gambar.';draw();return;}
+ state.ox+=dx*.20/state.zoom;state.oy+=dy*.20/state.zoom;fitOffsets();paintPhoto();draw();
+}
+function focusTo(i,changeSide=true){
+ if(!state.active.length)return;
+ state.focus=(i+16)%16;const t=state.active[state.focus];
+ if(changeSide&&t.side!==state.side)side(t.side);
+ state.message='Cari Gambar '+(state.focus+1)+' pada bahagian '+LOCATIONS[t.side].toLowerCase()+'.';
+ draw();
+}
+function start(){
+ if(!assets)return;
+ state.active=[0,1].flatMap(sideIx=>selectRound(CANDIDATES.filter(t=>t.side===sideIx),state.previous[sideIx]));
+ if(state.active.length!==16){state.message='Sasaran tidak lengkap. Muat semula laman.';draw();return;}
+ for(const i of [0,1])state.previous[i]=state.active.filter(t=>t.side===i).map(t=>t.id);
+ state.found=new Set();state.focus=0;state.phase='play';state.until=state.untimed?null:Date.now()+DURATION*1000;
+ state.last=0;state.blocked=0;state.wrong=[];state.flash=null;state.message='Cari 16 orang pada dua bahagian.';side(0);
+}
+function winOrTimeout(won){
+ state.phase='done';state.until=null;
+ state.message=won?WIN:'Masa tamat! '+state.found.size+' / 16 dijumpai.';
+ paintPhoto();draw();
+}
+function clickAt(x,y){
+ if(state.phase!=='play')return;
+ const now=Date.now();if(!state.untimed&&sec()===0){winOrTimeout(false);return;}
+ if(now-state.last<320||now<state.blocked)return;state.last=now;
+ const target=pickHit(state.side,x,y,state.active);
+ if(!target){
+  state.wrong=state.wrong.filter(t=>now-t<2400);state.wrong.push(now);
+  if(state.wrong.length>=3){state.blocked=now+1000;state.wrong=[];}
+  state.message='Belum tepat. Cari padanan gambar.';
+  state.flash={x,y,side:state.side};paintPhoto();setTimeout(()=>{if(state.flash&&state.flash.x===x){state.flash=null;paintPhoto();}},470);draw();return;
+ }
+ if(state.found.has(target.id)){state.message='Orang ini sudah dijumpai.';draw();return;}
+ state.flash=null;state.found.add(target.id);
+ if(state.found.size===16){winOrTimeout(true);return;}
+ if(state.found.has(state.active[state.focus]?.id)){
+  const pending=state.active.findIndex(t=>t.side===state.side&&!state.found.has(t.id));
+  state.focus=pending>=0?pending:state.active.findIndex(t=>!state.found.has(t.id));
+ }
+ const here=state.active.filter(t=>t.side===state.side&&!state.found.has(t.id)).length;
+ state.message=here?'Tepat! '+state.found.size+'/16 dijumpai.':'Bahagian selesai. Pilih '+LOCATIONS[1-state.side]+'.';
+ paintPhoto();draw();
+}
+function quiet(){
+ if(state.phase==='play')return;
+ state.untimed=!state.untimed;draw();
+}
+function button3D(x,y,w,h){
+ const el=document.createElement('a-entity');el.className='interactive';
+ const W=3.86,H=W*317/1200;
+ el.setAttribute('position',((x+w/2)/1200-.5)*W+' '+(.5-(y+h/2)/317)*H+' .02');
+ const m=new T.Mesh(new T.BoxGeometry(w/1200*W,h/317*H,.018),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+ el.setObject3D('mesh',m);hud.append(el);return el;
+}
+function buildHUD(){
+ const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=317;hudCtx=canvas.getContext('2d');
+ hudTexture=new T.CanvasTexture(canvas);hudTexture.colorSpace=T.SRGBColorSpace;
+ hud.setObject3D('mesh',new T.Mesh(new T.PlaneGeometry(3.86,3.86*317/1200),new T.MeshBasicMaterial({map:hudTexture})));
+ gameButtons=[
+ [16,195,116,53,'DEPAN',()=>side(0),()=>state.side===0],
+ [139,195,145,53,'BELAKANG',()=>side(1),()=>state.side===1],
+ [299,195,78,53,'Z−',()=>zoom(-.5)],[385,195,80,53,'Z+',()=>zoom(.5)],
+ [476,195,73,53,'←',()=>pan(-1,0)],[556,195,73,53,'→',()=>pan(1,0)],
+ [636,195,73,53,'↑',()=>pan(0,-1)],[716,195,73,53,'↓',()=>pan(0,1)],
+ [16,256,149,51,'‹ GAMBAR',()=>focusTo(state.focus-1)],
+ [173,256,155,51,'GAMBAR ›',()=>focusTo(state.focus+1)],
+ [342,256,206,51,()=>state.untimed?'TANPA HAD':'2 MINIT',quiet,()=>state.untimed],
+ [560,256,229,51,()=>state.phase==='play'?'MULA SEMULA':'MULA',start,()=>true]
+ ];
+ for(const [x,y,w,h,,fn] of gameButtons)button3D(x,y,w,h).addEventListener('click',fn);
+}
+function wrap(c,s,w){const lines=[''];for(const word of s.split(' ')){const i=lines.length-1,n=(lines[i]+' '+word).trim();if(lines[i]&&c.measureText(n).width>w)lines.push(word);else lines[i]=n;}return lines;}
+function paintHUD(label){
+ const c=hudCtx;if(!c)return;
+ c.fillStyle='#102e2a';c.fillRect(0,0,1200,317);
+ c.fillStyle='#ffdc86';c.fillRect(0,0,1200,6);
+ c.font='bold 38px system-ui';c.fillStyle='#ffe19a';c.fillText('CARI DAN KENALI',17,50);
+ c.font='bold 40px system-ui';c.fillStyle='#fff';c.fillText(label,17,102);
+ c.font='600 27px system-ui';c.fillStyle='#dbefe4';
+ wrap(c,state.message,752).slice(0,2).forEach((line,i)=>c.fillText(line,18,143+i*29));
+ const t=state.active[state.focus];
+ c.fillStyle='#254e44';c.fillRect(800,15,384,292);
+ if(t){
+  c.fillStyle='#f7f0dc';c.fillRect(813,21,358,220);drawCrop(c,t,821,22,343,220);
+  c.font='bold 31px system-ui';c.fillStyle=state.found.has(t.id)?'#8de8ba':'#ffe19a';
+  c.fillText('GAMBAR '+(state.focus+1)+'/16'+(state.found.has(t.id)?'  ✓':''),824,274);
+  c.font='bold 19px system-ui';c.fillStyle='#e7f8ef';c.fillText(LOCATIONS[t.side].toUpperCase(),824,299);
+ }else if(logo){
+  c.fillStyle='#fff';c.fillRect(821,58,341,179);
+  const f=Math.min(303/logo.naturalWidth,147/logo.naturalHeight),dw=logo.naturalWidth*f,dh=logo.naturalHeight*f;
+  c.drawImage(logo,821+(341-dw)/2,58+(179-dh)/2,dw,dh);
+ }else{
+  c.font='bold 36px system-ui';c.fillStyle='#ffe19a';c.fillText('BELANJAWAN 2027',825,162);
+ }
+ for(const [x,y,w,h,label,,active] of gameButtons){
+  const a=active?.();
+  c.fillStyle=a?'#ffdf94':'#28574b';c.fillRect(x,y,w,h);
+  c.font='bold 25px system-ui';c.fillStyle=a?'#102e2a':'#f0fbf4';
+  const s=typeof label==='function'?label():label;c.fillText(s,x+(w-c.measureText(s).width)/2,y+35);
+ }
+ hudTexture.needsUpdate=true;
+}
+function draw(){
+ const countdown=state.phase==='done'?'TAMAT':state.untimed?'∞':time(sec());
+ const label=state.found.size+' / 16 · '+countdown;
+ const statusKey=[label,state.message,state.side,state.focus,state.phase,!!logo,state.zoom].join('|');
+ if(statusKey!==state.rendered){
+  state.rendered=statusKey;$('stats').textContent=label;$('venue').textContent='Pasar malam · '+LOCATIONS[state.side];$('feedback').textContent=state.message;
+  $('banner').hidden=state.phase!=='done';$('banner').textContent=state.phase==='done'?state.message:'';
+  $('start').textContent=state.phase==='play'?'Pusingan baharu':'Mula';$('start').disabled=!assets;
+  $('untimed').checked=state.untimed;$('untimed').disabled=state.phase==='play';paintHUD(label);
+ }
+ const portraitKey=[state.active.map(t=>t.id).join(','),[...state.found].join(','),state.focus].join('|');
+ if(portraitKey!==state.portraits){
+  state.portraits=portraitKey;
+  $('portraits').replaceChildren(...state.active.map((t,i)=>{
+   const b=document.createElement('button');b.type='button';b.className=(state.focus===i?'current ':'')+(state.found.has(t.id)?'found':'');b.setAttribute('aria-label','Gambar '+(i+1)+', '+LOCATIONS[t.side]);b.title='Gambar '+(i+1)+' · '+LOCATIONS[t.side];
+   const c=document.createElement('canvas');c.width=95;c.height=109;drawCrop(c.getContext('2d'),t,3,3,89,103);b.append(c);b.onclick=()=>focusTo(i);return b;
+  }));
+ }
+}
+function immersive(flag){
+ document.body.classList.toggle('immersive',flag);
+ $('rig').setAttribute('position',flag?'0 1.60 .20':'0 0 .20');
+ $('pivot').setAttribute('position',flag?'0 0 0':'0 1.60 0');$('pivot').setAttribute('rotation','0 0 0');
+ $('mouse').setAttribute('raycaster','enabled',!flag);
+}
+function boot(){
+ initialPhoto();buildHUD();refreshRays();
+ $('start').onclick=start;$('front').onclick=()=>side(0);$('back').onclick=()=>side(1);
+ $('minus').onclick=()=>zoom(-.5);$('plus').onclick=()=>zoom(.5);
+ $('left').onclick=()=>pan(-1,0);$('right').onclick=()=>pan(1,0);$('up').onclick=()=>pan(0,-1);$('down').onclick=()=>pan(0,1);$('reset').onclick=()=>side(state.side);
+ $('untimed').onchange=e=>{state.untimed=e.target.checked;draw();};
+ $('collapse').onclick=()=>{const s=!$('desktop-body').hidden;$('desktop-body').hidden=s;$('collapse').textContent=s?'+':'−';$('collapse').setAttribute('aria-expanded',String(!s));};
+ scene.addEventListener('enter-vr',()=>immersive(true));scene.addEventListener('exit-vr',()=>immersive(false));
+ addEventListener('keydown',e=>{if(e.target.matches('input,button'))return;if(e.key==='ArrowLeft')pan(-1,0);else if(e.key==='ArrowRight')pan(1,0);else if(e.key==='ArrowUp')pan(0,-1);else if(e.key==='ArrowDown')pan(0,1);else if(e.key==='+')zoom(.5);else if(e.key==='-')zoom(-.5);else return;e.preventDefault();});
+ setInterval(()=>{if(state.phase==='play'&&!state.untimed&&!sec())winOrTimeout(false);else if(state.phase==='play')draw();},250);
+ Promise.all(IMAGE_FILES.map(media)).then(i=>{assets=i;$('loading').hidden=true;paintPhoto();state.rendered='';draw();}).catch(()=>{$('loading').textContent='Gambar tidak dapat dimuatkan. Muat semula laman.';});
+ media('brand.webp').then(i=>{logo=i;draw();}).catch(()=>{});
+ draw();
+}
+if(scene.hasLoaded)boot();else scene.addEventListener('loaded',boot,{once:true});
+</script></body></html>
