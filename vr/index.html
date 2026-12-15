@@ -4,7 +4,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#081525;color:#fff;font:15px system-ui,sans-serif}#overlay{position:fixed;z-index:5;top:12px;left:12px;max-width:min(350px,calc(100% - 24px));background:#0a1b2eea;border:1px solid #395874;border-radius:14px;padding:13px;box-shadow:0 6px 24px #0005}#overlay h1{font-size:19px;margin:0 0 4px;color:#f5ce77}#overlay p{margin:6px 0;font-size:13px;line-height:1.4}#stats{font-weight:700;color:#b3e6ff}button{font:inherit;font-size:13px;color:#fff;background:#234865;border:1px solid #5f829e;border-radius:8px;padding:8px 10px;cursor:pointer}button:disabled{opacity:.4;cursor:default}button.gold{background:#f0c66c;color:#102238;border-color:#f0c66c;font-weight:700}#controls{display:grid;grid-template-columns:1fr auto auto;gap:4px;align-items:center;margin:8px 0;font-size:12px}#controls button{padding:5px 10px}#result{color:#f5ce77;font-weight:600}#status{min-height:2.5em}#help{font-size:11px;color:#adc1d6}body.immersive #overlay{display:none}#toggle{float:right;padding:2px 8px}#actions{display:flex;gap:5px;flex-wrap:wrap}#loading{position:fixed;bottom:12px;left:12px;z-index:6;background:#14263a;padding:9px;border-radius:8px}
 </style></head><body>
-<div id="overlay"><button id="toggle" aria-label="Tutup atau buka panel">−</button><h1>BINA MALAYSIA 2027</h1><div id="panel"><p>Simulasi belanjawan · Paparan meja</p><p id="stats">RM 1,000 juta | 0/100 | 03:00</p><p id="status" aria-live="polite">Bina lima sektor, capai 85 mata dan tangani banjir dalam 3 minit.</p><div id="controls"></div><div id="actions"><button class="gold" id="start">Mula / Mula semula</button><button id="flood">Pulih banjir RM100j</button><button id="finish">Tamat</button></div><p id="result"></p><p id="help">Komputer/telefon: klik butang atau seret pandangan. Headset: duduk menghadap ke hadapan sebelum pilih ikon VR. Semua butang ada di hadapan. Halakan pengawal ke butang dan tekan picu. Semua angka ialah simulasi, bukan peruntukan rasmi.</p></div></div>
+<div id="overlay"><button id="toggle" aria-label="Tutup atau buka panel">−</button><h1>BINA MALAYSIA 2027</h1><div id="panel"><p>Simulasi belanjawan · Paparan meja</p><p id="stats">RM 1,000 juta | 0/100 | 03:00</p><p id="status" aria-live="polite">Biayai semua lima sektor, capai sekurang-kurangnya 85/100 dan pulihkan banjir dalam 3 minit.</p><div id="controls"></div><div id="actions"><button class="gold" id="start">Mula / Mula semula</button><button id="flood">Pulih banjir RM100j</button><button id="finish">Tamat</button></div><p id="result"></p><p id="help">Komputer/telefon: klik butang atau seret pandangan. Headset: duduk menghadap ke hadapan sebelum pilih ikon VR. Semua butang ada di hadapan. Halakan pengawal ke butang dan tekan picu. Semua angka ialah simulasi, bukan peruntukan rasmi.</p></div></div>
 <div id="loading">Memuatkan dunia 3D…</div>
 <a-scene background="color: #a8c9df" renderer="antialias: true; colorManagement: true" xr-mode-ui="enabled: true; enterAREnabled: false" webxr="referenceSpaceType: local" fog="type: linear; color: #a8c9df; near: 20; far: 50">
 <a-entity light="type: hemisphere; color: #e5f3ff; groundColor: #81916c; intensity: 1.2"></a-entity>
@@ -30,7 +30,7 @@ const sectors=[
 {n:'EKONOMI RAKYAT',short:'Ekonomi rakyat',cost:[0,50,100,200],col:'#85b97d',x:2.6,z:-2.2,need:'Peniaga kecil',solutions:['Gerai baharu','Pusat niaga','Hab usahawan']}
 ];
 const pts=[0,10,17,20], levels=['Tiada','Asas','Sederhana','Maju'];
-let state={l:[0,0,0,0,0],phase:'ready',deadline:0,event:false,paid:false,msg:'Bina 5 sektor. Capai 85 mata.'};
+let state={l:[0,0,0,0,0],phase:'ready',deadline:0,event:false,paid:false,msg:'Tekan MULA. Simpan RM100j untuk banjir.'};
 const scene=document.querySelector('a-scene'),town=document.querySelector('#town'),boards=document.querySelector('#boards');
 const $=id=>document.getElementById(id);
 const spent=()=>state.l.reduce((s,l,i)=>s+sectors[i].cost[l],0)+(state.paid?100:0);
@@ -43,7 +43,7 @@ function box(p,x,y,z,w,h,d,c,extra={}){return add(p,'a-box',{position:[x,y,z].jo
 function text(p,x,y,z,value,width=2,color='#fff',extra={}){return add(p,'a-text',{position:[x,y,z].join(' '),value,width,color,align:'center',anchor:'center',baseline:'center',wrapCount:36,...extra});}
 function tree(p,x,z,s=1){add(p,'a-cylinder',{position:x+' '+(.76+.16*s)+' '+z,radius:.035*s,height:.32*s,color:'#78513c'});add(p,'a-sphere',{position:x+' '+(.76+.36*s)+' '+z,radius:.16*s,color:'#3e8055',segmentsWidth:7,segmentsHeight:5});}
 function building(p,x,z,w,d,h,col,roof='#637483',floors=2){box(p,x,.76+h/2,z,w,h,d,col);box(p,x,.78+h,z,w+.06,.06,d+.06,roof);for(let f=0;f<floors;f++){let y=.76+h*(f+.55)/floors;for(let j=0;j<Math.max(2,Math.floor(w/.24));j++){let n=Math.max(2,Math.floor(w/.24));let xx=x-w/2+w*(j+.5)/n;box(p,xx,y,z+d/2+.009,.12,Math.min(.13,h/floors*.55),.015,'#557d94');}}box(p,x,.84,z+d/2+.016,.12,.16,.02,'#243c4a');}
-const plots=[], labels=[], minus=[],plus=[], domMinus=[],domPlus=[];
+const plots=[], labels=[], details=[], minus=[],plus=[], domMinus=[],domPlus=[];
 function button(p,x,y,z,w,h,label,action){const e=add(p,'a-entity',{position:x+' '+y+' '+z});const hit=box(e,0,0,0,w,h,.05,'#234e70',{class:'interactive',material:'shader: flat; color: #234e70'});const t=text(e,0,0,.035,label,w*1.75,'#fff',{wrapCount:14});hit.addEventListener('click',action);hit.addEventListener('mouseenter',()=>{if(hit.dataset.enabled!=='false')hit.setAttribute('material','color','#a47b36');});hit.addEventListener('mouseleave',()=>hit.setAttribute('material','color',hit.dataset.enabled==='false'?'#394754':'#234e70'));return {hit,t};}
 function enable(b,yes){b.hit.dataset.enabled=String(yes);b.hit.setAttribute('material','color',yes?'#234e70':'#394754');b.t.setAttribute('color',yes?'#fff':'#a7b1ba');}
 function drawSkyline(){
@@ -77,7 +77,19 @@ function drawBase(){box(town,0,.31,-3.45,8,.62,5.4,'#19364a');box(town,0,.67,-3.
 for(let x of [-3.7,3.7])for(let z of [-5.7,-4.1,-2.9,-1.3])tree(town,x,z,.8);
 for(let i=0;i<6;i++){let x=-3.1+i*1.1;box(town,x,.84,-3.54,.22,.12,.11,['#e9c46a','#d0e0eb','#b34747'][i%3]);box(town,x,.92,-3.54,.12,.05,.10,'#a9d3df');}
 box(town,0,.77,-2.1,1.35,.05,1.15,'#8fbf8b');for(let x of [-.5,.5])tree(town,x,-2.45,.9);box(town,0,.8,-1.99,.85,.08,.52,'#5eaccc');box(town,0,.83,-1.99,.06,.03,.75,'#e1c78e');
-sectors.forEach((s,i)=>{const p=add(town,'a-entity',{position:s.x+' 0 '+s.z});box(p,0,.755,0,2.16,.05,1.65,'#d1d0b6');plots.push(add(p,'a-entity'));const b=add(boards,'a-entity',{position:([-.86,0,.86,-.43,.43][i])+' '+(i<3?1.73:1.41)+' -3.56',scale:'.36 .36 .36'});box(b,0,0,0,2.05,.74,.06,'#122c43',{material:'shader: flat; color: #122c43; opacity: .95'});text(b,0,.25,.04,s.n,2.0,s.col,{wrapCount:23});labels.push(text(b,0,.055,.04,'',1.85,'#fff',{wrapCount:28}));minus.push(button(b,-.67,-.23,.045,.43,.23,'-',()=>change(i,-1)));plus.push(button(b,.67,-.23,.045,.43,.23,'+',()=>change(i,1)));text(b,0,-.23,.04,'TAHAP',.8,'#bbccda',{wrapCount:10});});
+sectors.forEach((s,i)=>{
+  const p=add(town,'a-entity',{position:s.x+' 0 '+s.z});
+  box(p,0,.755,0,2.16,.05,1.65,'#d1d0b6');
+  plots.push(add(p,'a-entity'));
+  const b=add(boards,'a-entity',{position:([-1.08,0,1.08,-.54,.54][i])+' '+(i<3?1.91:1.46)+' -3.56',scale:'.45 .45 .45'});
+  box(b,0,0,0,2.17,.91,.06,'#102437',{material:'shader: flat; color: #102437'});
+  box(b,0,.425,.036,2.04,.035,.013,s.col,{material:'shader: flat; color: '+s.col});
+  text(b,0,.278,.045,s.n,2.01,'#fff',{wrapCount:15});
+  labels.push(text(b,0,.074,.045,'',2.01,'#ffdc86',{wrapCount:18}));
+  details.push(text(b,0,-.104,.045,'',2.0,'#f2f7fc',{wrapCount:20}));
+  minus.push(button(b,-.65,-.306,.045,.57,.255,'-',()=>change(i,-1)));
+  plus.push(button(b,.65,-.306,.045,.57,.255,'+',()=>change(i,1)));
+});
 }
 function drawPlot(i){const p=plots[i],l=state.l[i],s=sectors[i];p.replaceChildren();let base=l===0?'#aaa99b':'#f4f1e4';const roof=l===0?'#887d71':s.col;
 if(i===0){building(p,-.36,-.1,.9,.8,.25+l*.13,base,roof,l>1?2:1);if(l>0)building(p,.55,-.13,.57,.64,.23+l*.10,base,roof,2);box(p,.05,.79,.49,1.32,.05,.33,l>0?'#91ab7b':'#b0ab91');if(l>=2)box(p,.05,.81,.49,.95,.03,.24,'#bd794b');}
@@ -87,11 +99,12 @@ if(i===3){for(let j=0;j<2+(l>1?1:0);j++)building(p,-.66+j*.66,-.10,.5,.77,.23+l*
 if(i===4){for(let j=0;j<2+l;j++){let x=-.75+j*(1.5/Math.max(1,1+l));building(p,x,-.12,.32,.66,.20+l*.10,base,j%2?'#cc9270':roof,1);box(p,x,.99+l*.10,.30,.34,.045,.24,j%2?'#f0d38d':'#8bb9a7');}if(l>=2)box(p,0,.8,.53,1.5,.07,.23,'#b7c99a');}
 if(state.event&&!state.paid&&(i===2||i===3)){box(p,0,.80,0,2.05,.06,1.55,'#399ccb',{material:'color: #399ccb; opacity: .58; transparent: true'});}
 }
-const hud=add(boards,'a-entity',{position:'0 2.26 -3.56',scale:'.48 .48 .48'});
+const hud=add(boards,'a-entity',{position:'0 2.52 -3.56',scale:'.48 .48 .48'});
 box(hud,0,0,0,5.1,1.45,.09,'#102941',{material:'shader: flat; color: #102941'});
-text(hud,0,.50,.055,'BINA MALAYSIA 2027',4.4,'#f3cc76',{wrapCount:25});
-const hudStats=text(hud,0,.18,.055,'',4.6,'#d9edff',{wrapCount:42});
-const hudMsg=text(hud,0,-.09,.055,'',4.5,'#fff',{wrapCount:54});
+text(hud,0,.55,.055,'BINA MALAYSIA 2027',4.4,'#f3cc76',{wrapCount:25});
+text(hud,0,.36,.055,'5 SEKTOR  |  SASARAN 85/100  |  PULIH BANJIR',4.6,'#fff',{wrapCount:47});
+const hudStats=text(hud,0,.13,.055,'',4.6,'#d9edff',{wrapCount:42});
+const hudMsg=text(hud,0,-.12,.055,'',4.5,'#fff',{wrapCount:47});
 const startB=button(hud,-1.65,-.49,.055,1.42,.33,'MULA / RESET',start);
 const floodB=button(hud,0,-.49,.055,1.48,.33,'PULIH RM100j',recover);
 const finishB=button(hud,1.65,-.49,.055,1.42,.33,'TAMAT',finish);
@@ -102,7 +115,7 @@ function recover(){if(state.phase!=='play'||!state.event||state.paid)return;if(s
 function finish(){if(state.phase!=='play')return;if(!state.event){event();render(true);return;}if(!state.paid){state.msg='Pulihkan banjir sebelum menamatkan misi.';render(false);return;}end();}
 function end(){state.remaining=left();state.phase='done';state.msg=win()?(score()>=88?'ARKITEK NEGARA!':'PERANCANG CEMERLANG!'):'MISI BELUM BERJAYA. Cuba lagi!';render(true);}
 function render(redraw){const playing=state.phase==='play',r=1000-spent(),s=score(),summary='RM '+r+' juta | '+s+'/100 | '+time();$('stats').textContent=summary;hudStats.setAttribute('value',summary);$('status').textContent=state.msg;hudMsg.setAttribute('value',state.msg);$('flood').disabled=!(playing&&state.event&&!state.paid&&r>=100);$('finish').disabled=!playing;[floodB].forEach(b=>enable(b,playing&&state.event&&!state.paid&&r>=100));[finishB].forEach(b=>enable(b,playing));$('result').textContent=state.phase==='done'?(win()?'Tahniah! ':'')+state.msg+' Skor '+s+'/100. Setiap Ringgit, Satu Tanggungjawab.':'';
-sectors.forEach((v,i)=>{let l=state.l[i];labels[i].setAttribute('value',levels[l]+' | RM'+v.cost[l]+'j\n'+(l?v.solutions[l-1]:v.need));let canUp=playing&&l<3&&r>=v.cost[l+1]-v.cost[l],canDown=playing&&l>0;enable(plus[i],canUp);enable(minus[i],canDown);domPlus[i].disabled=!canUp;domMinus[i].disabled=!canDown;$('d'+i).textContent=v.short+' · '+levels[l]+' (RM'+v.cost[l]+'j)';if(redraw)drawPlot(i);});}
+sectors.forEach((v,i)=>{let l=state.l[i];labels[i].setAttribute('value',levels[l]+' | RM'+v.cost[l]+'j');details[i].setAttribute('value',l?v.solutions[l-1]:v.need);let canUp=playing&&l<3&&r>=v.cost[l+1]-v.cost[l],canDown=playing&&l>0;enable(plus[i],canUp);enable(minus[i],canDown);domPlus[i].disabled=!canUp;domMinus[i].disabled=!canDown;$('d'+i).textContent=v.short+' · '+levels[l]+' (RM'+v.cost[l]+'j)';if(redraw)drawPlot(i);});}
 drawSkyline();
 drawBase();
 sectors.forEach((s,i)=>{let label=document.createElement('span');label.id='d'+i;$('controls').appendChild(label);let m=document.createElement('button'),p=document.createElement('button');m.textContent='−';p.textContent='+';m.setAttribute('aria-label','Kurangkan '+s.short);p.setAttribute('aria-label','Tambah '+s.short);m.onclick=()=>change(i,-1);p.onclick=()=>change(i,1);$('controls').append(m,p);domMinus.push(m);domPlus.push(p);});
