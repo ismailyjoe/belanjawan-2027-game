@@ -1,0 +1,121 @@
+<!doctype html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jelajah Taman MADANI | VR 180°</title><script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script><script src="targets.js"></script><style>
+*{box-sizing:border-box}body{margin:0;background:#14312d;color:white;font:15px system-ui,sans-serif}#ui{position:fixed;z-index:5;top:12px;left:12px;width:min(268px,79vw);background:#173733f4;padding:12px;border:1px solid #7e6d71;border-radius:12px}#ui h1{font-size:19px;color:#fadd9e;margin:6px 0}#ui p{margin:7px 0}button{padding:6px 8px;margin:2px;border:1px solid #8b8290;border-radius:6px;color:white;background:#393e5b;cursor:pointer;font:inherit;font-size:13px}button.primary{background:#fadd9e;color:#211f32;font-weight:700}button:focus-visible{outline:2px solid #fadd9e}.logo{width:86px;height:39px;object-fit:contain;background:white;border-radius:4px}#portrait{width:75px;height:81px;border-radius:6px;float:left;margin-right:8px}#identity{min-height:82px;padding-top:2px}#msg{color:#fadd9e;min-height:2em}#status{font-size:16px;font-weight:bold}body.vr #ui{display:none}@media(max-width:620px){#ui{top:auto;bottom:10px;padding:8px}#ui .logo{display:none}#ui p{font-size:12px}#portrait{width:48px;height:52px}#identity{min-height:53px}#hint{display:none}}
+</style></head><body>
+<section id="ui"><img class="logo" src="../cari-vr-180/madani.png" alt="Malaysia MADANI"><h1>Jelajah Taman MADANI</h1><p id="status">0/16 · Tanpa had</p><div id="identity"><canvas id="portrait" width="160" height="176"></canvas><p id="target">Taman MADANI dari atas</p><button id="prev" aria-label="Sasaran sebelumnya">‹</button><button id="next" aria-label="Sasaran seterusnya">›</button></div><button class="primary" id="start">Mula</button><button id="free">Had 3 minit</button><button id="left" aria-label="Pusing kiri">↶</button><button id="right" aria-label="Pusing kanan">↷</button><div><button id="movePanel" aria-pressed="false">Alih panel</button><button id="raisePanel">Atas</button><button id="resetPanel">Tengah</button><button id="showClue">Petunjuk</button></div><p id="msg" aria-live="polite">Memuatkan gambar 180°…</p><p id="hint">Pandang kiri dan kanan untuk mencari dalam taman. Pilih orang yang sepadan dengan potret.</p></section>
+<a-scene id="scene" background="color:#1a3432" renderer="antialias:true; colorManagement:true" webxr="referenceSpaceType: local" xr-mode-ui="enabled:true;enterAREnabled:false">
+<a-entity id="pano"></a-entity><a-entity id="hud" position="0 .80 -1.72"></a-entity>
+<a-entity id="rig"><a-entity id="view" position="0 1.60 0" rotation="-13 0 0"><a-camera id="cam" position="0 0 0" camera="fov:70" look-controls="pointerLockEnabled:false" wasd-controls="enabled:false"></a-camera></a-entity>
+<a-entity id="lh" laser-controls="hand:left" raycaster="objects:.hit;far:20;interval:30" line="color:#ffda87;opacity:.7"></a-entity>
+<a-entity id="rh" laser-controls="hand:right" raycaster="objects:.hit;far:20;interval:30" line="color:#ffda87;opacity:.7"></a-entity>
+</a-entity><a-entity id="mouse" cursor="rayOrigin:mouse;fuse:false" raycaster="objects:.hit;far:20"></a-entity>
+</a-scene>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), T=AFRAME.THREE, scene=$('scene'), panel=$('hud');
+const LIMIT=180, WIN='Mata anda memang tajam!';
+const state={ready:false,phase:'ready',found:new Set(),bonus:new Set(),active:[],focus:0,until:0,free:true,last:0,msg:'Pilih MULA dan cari 16 orang.'};
+let angle=0,lastSnap=0,ima,logo,map,ctx,pt,hudTex,canvas,hudC,hudMoving=false;
+const portrait=$('portrait').getContext('2d');
+function el(parent,tag,attrs={}){const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);parent.appendChild(e);return e;}
+function media(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;});}
+function roundTime(){return state.free?'Tanpa had':state.phase==='ready'?'3:00':time(state.phase==='done'?state.remaining:remain());}
+function remain(){return state.free?LIMIT:Math.max(0,Math.ceil((state.until-Date.now())/1000));}
+function time(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function setupSphere(){
+ const R=8, up=13*Math.PI/180, down=-53*Math.PI/180;
+ const W=160,H=28,vertices=[],uv=[],indices=[];
+ for(let j=0;j<=H;j++)for(let i=0;i<=W;i++){
+  const u=i/W,v=j/H,a=(u-.5)*Math.PI,e=up+(down-up)*v;
+  vertices.push(R*Math.sin(a)*Math.cos(e),1.6+R*Math.sin(e),-R*Math.cos(a)*Math.cos(e));uv.push(u,1-v);
+  if(i<W&&j<H){const k=j*(W+1)+i;indices.push(k,k+W+1,k+1,k+1,k+W+1,k+W+2);}
+ }
+ const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(indices);
+ map=document.createElement('canvas');map.width=3072;map.height=1024;ctx=map.getContext('2d');pt=new T.CanvasTexture(map);pt.colorSpace=T.SRGBColorSpace;pt.anisotropy=4;
+ $('pano').setObject3D('mesh',new T.Mesh(geom,new T.MeshBasicMaterial({map:pt,side:T.DoubleSide})));$('pano').classList.add('hit');
+ $('pano').addEventListener('click',onPictureClick);
+}
+function renderScene(){
+ if(!ima)return;const w=map.width,h=map.height;ctx.drawImage(ima,0,0,w,h);
+ if(logo){const maxW=w*.088,maxH=h*.115,k=Math.min(maxW/logo.naturalWidth,maxH/logo.naturalHeight), lw=logo.naturalWidth*k,lh=logo.naturalHeight*k, y=h*.018;ctx.fillStyle='#ffffff';ctx.fillRect((w-lw)/2-14,y-7,lw+28,lh+14);ctx.drawImage(logo,(w-lw)/2,y,lw,lh);}
+ ctx.strokeStyle='#92f3c5';ctx.lineWidth=5;
+ for(const t of state.active.concat(BONUSES)){if(!state.found.has(t.id)&&!state.bonus.has(t.id))continue;const [x,y,ww,hh]=t.hit;ctx.beginPath();ctx.ellipse(w*(x+ww/2),h*(y+hh/2),Math.max(10,ww*w*.58),Math.max(14,hh*h*.57),0,0,2*Math.PI);ctx.stroke();}
+ pt.needsUpdate=true;
+}
+function crop(c,t,x,y,w,h){
+ if(!ima||!t)return;const [u,v,a,b]=t.crop, sw=a*ima.naturalWidth, sh=b*ima.naturalHeight, scale=Math.min(w/sw,h/sh);
+ c.drawImage(ima,u*ima.naturalWidth,v*ima.naturalHeight,sw,sh,x+(w-sw*scale)/2,y+(h-sh*scale)/2,sw*scale,sh*scale);
+}
+function setupPanel(){
+ canvas=document.createElement('canvas');canvas.width=860;canvas.height=288;hudC=canvas.getContext('2d');hudTex=new T.CanvasTexture(canvas);hudTex.colorSpace=T.SRGBColorSpace;
+ panel.setObject3D('mesh',new T.Mesh(new T.PlaneGeometry(1.57,.53),new T.MeshBasicMaterial({map:hudTex,transparent:true,depthTest:false})));
+ for(const [x,w,label,fn,y=-.324] of [[-.636,.245,'MULA',start],[-.36,.22,'MASA',toggleTime],[-.102,.216,'SAS -',()=>focus(-1)],[.138,.216,'SAS +',()=>focus(1)],[.38,.208,'KIRI',()=>snap(45)],[.634,.22,'KANAN',()=>snap(-45)],[-.56,.32,'ALIH',toggleHudMove,-.455],[-.19,.32,'ATAS',raiseHud,-.455],[.18,.32,'TENGAH',resetHud,-.455],[.55,.32,'PETUNJUK',showClue,-.455]]){
+  let b=el(panel,'a-box',{position:x+' '+y+' .018',width:w,height:.101,depth:.028,material:'shader:flat;color:#3a415a',class:'hit'});b.addEventListener('click',fn);
+  el(panel,'a-text',{position:x+' '+y+' .035',value:label,align:'center',anchor:'center',width:w*2.2,wrapCount:9,color:'#fff0c4'});
+ }
+}
+function panelText(t){
+ if(!hudC)return;
+ const c=hudC;c.clearRect(0,0,860,288);c.fillStyle='#1e2639';c.fillRect(0,0,860,288);c.fillStyle='#ffda8f';c.fillRect(0,0,860,5);
+ c.fillStyle='#111b2e';c.fillRect(18,21,199,243);crop(c,t,20,22,195,239);
+ if(logo){c.fillStyle='#fff';c.fillRect(728,20,108,65);let k=Math.min(100/logo.naturalWidth,58/logo.naturalHeight);c.drawImage(logo,782-logo.naturalWidth*k/2,52-logo.naturalHeight*k/2,logo.naturalWidth*k,logo.naturalHeight*k);}
+ c.fillStyle='#ffda8f';c.font='bold 35px sans-serif';c.fillText('JELAJAH TAMAN MADANI',241,58);
+ c.fillStyle='#fff';c.font='bold 31px sans-serif';c.fillText(state.found.size+' / 16    '+roundTime(),241,114);
+ c.fillStyle='#c0d6d4';c.font='28px sans-serif';c.fillText(t?'Sasaran '+(state.focus+1)+' daripada 16':'Taman MADANI dari atas',241,164);
+ c.fillStyle='#ffe6a6';c.font='26px sans-serif';c.fillText(hudMessage(),241,222,591);
+ hudTex.needsUpdate=true;
+}
+function draw(){const t=state.active[state.focus];$('status').textContent=state.found.size+'/16 · '+roundTime();$('target').textContent=t?'Sasaran '+(state.focus+1)+' daripada 16':'Taman MADANI dari atas';$('msg').textContent=hudMessage();$('movePanel').setAttribute('aria-pressed',String(hudMoving));$('free').textContent=state.free?'Had 3 minit':'Tanpa had';portrait.fillStyle='#182336';portrait.fillRect(0,0,160,176);crop(portrait,t,0,0,160,176);panelText(t);}
+function start(){
+ if(!state.ready)return;
+ hudMoving=false;state.active=TARGETS.slice();state.found.clear();state.bonus.clear();state.focus=0;state.phase='play';state.until=Date.now()+LIMIT*1000;state.last=0;state.msg='Halakan pengawal pada orang yang sepadan.';renderScene();draw();
+}
+function focus(delta){if(!state.active.length)return;for(let j=1;j<=16;j++){const n=(state.focus+delta*j+160)%16;if(!state.found.has(state.active[n].id)){state.focus=n;break;}}draw();}
+function end(won){state.remaining=remain();state.phase='done';state.msg=won?WIN:'Masa tamat! '+state.found.size+'/16 dijumpai.';renderScene();draw();}
+function guess(u,v){
+ if(state.phase!=='play')return;
+ const now=Date.now();if(!state.free&&remain()<=0){end(false);return;}if(state.last&&now-state.last<270)return;state.last=now;
+ const t=state.active.find(({hit:[x,y,w,h]})=>u>=x&&u<=x+w&&v>=y&&v<=y+h);
+ if(!t){
+ const b=BONUSES.find(({hit:[x,y,w,h]})=>u>=x&&u<=x+w&&v>=y&&v<=y+h);
+ if(b){state.bonus.add(b.id);state.msg='Kejutan: '+b.name+' ('+state.bonus.size+'/3)!';renderScene();draw();return;}
+ state.msg='Belum tepat. Semak gambar sasaran.';draw();return;
+ }
+ if(state.found.has(t.id)){state.msg='Orang ini sudah dijumpai.';draw();return;}
+ state.found.add(t.id);if(state.found.size===16){end(true);return;}
+ state.msg='Tepat! '+state.found.size+'/16 dijumpai.';renderScene();
+ if(state.active[state.focus].id===t.id)focus(1);else draw();
+}
+function snap(deg){angle=Math.max(-60,Math.min(60,angle+deg));$('rig').setAttribute('rotation','0 '+angle+' 0');}
+function toggleTime(){state.free=!state.free;if(!state.free&&state.phase==='play')state.until=Date.now()+LIMIT*1000;draw();}
+function setVR(v){document.body.classList.toggle('vr',v);$('rig').setAttribute('position',v?'0 1.60 0':'0 0 0');$('view').setAttribute('position',v?'0 0 0':'0 1.60 0');$('view').setAttribute('rotation',v?'0 0 0':'-13 0 0');$('mouse').setAttribute('raycaster','enabled',!v);hudMoving=false;}
+for(const id of ['lh','rh'])$(id).addEventListener('thumbstickmoved',e=>{if(Math.abs(e.detail?.x||0)<.8||Date.now()-lastSnap<490)return;lastSnap=Date.now();snap(e.detail.x>0?-45:45);});
+$('start').onclick=start;$('free').onclick=toggleTime;$('left').onclick=()=>snap(45);$('right').onclick=()=>snap(-45);$('prev').onclick=()=>focus(-1);$('next').onclick=()=>focus(1);
+scene.addEventListener('enter-vr',()=>setVR(true));scene.addEventListener('exit-vr',()=>setVR(false));
+const HUD_R=1.72, HUD_MIN=.80, HUD_MAX=2.22, HUD_YAW=68*Math.PI/180, HUD_LOOK=new T.Vector3(0,1.60,0);
+const hudClamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+function hudPositionFromPoint(p){
+ if(!p||![p.x,p.y,p.z].every(Number.isFinite)||Math.hypot(p.x,p.z)<.005)return null;
+ const yaw=hudClamp(Math.atan2(p.x,-p.z),-HUD_YAW,HUD_YAW), pitch=Math.atan2(p.y-1.60,Math.hypot(p.x,p.z));
+ return [yaw,hudClamp(1.60+HUD_R*Math.tan(pitch),HUD_MIN,HUD_MAX)];
+}
+function placeHud(yaw,y){panel.object3D.position.set(Math.sin(yaw)*HUD_R,y,-Math.cos(yaw)*HUD_R);panel.object3D.lookAt(HUD_LOOK);}
+function finishHudMove(yaw,y){hudMoving=false;placeHud(yaw,y);draw();}
+function toggleHudMove(){hudMoving=!hudMoving;draw();}
+function raiseHud(){finishHudMove(0,HUD_MAX);}
+function resetHud(){finishHudMove(0,1.11);}
+function hudMessage(){return hudMoving?'Halakan pengawal ke lokasi panel dan tekan picu.':state.msg;}
+function onPictureClick(e){
+ const hit=e.detail?.intersection;if(!hit)return;
+ if(hudMoving){const pos=hudPositionFromPoint(hit.point);if(pos)finishHudMove(...pos);return;}
+ if(hit.uv)guess(hit.uv.x,1-hit.uv.y);
+}
+function showClue(){const t=state.active[state.focus];if(!t){state.msg='Tekan MULA dahulu.';draw();return;}const z=t.zone??Math.floor((t.hit[0]+t.hit[2]/2)*4);state.msg='Cari di '+['taman permainan','padang','tepi tasik','pentas'][z]+'.';draw();}
+$('showClue').onclick=showClue;
+$('movePanel').onclick=toggleHudMove;$('raisePanel').onclick=raiseHud;$('resetPanel').onclick=resetHud;
+async function init(){
+ try{if(typeof TARGETS==='undefined'||TARGETS.length!==16)throw Error('Sasaran tidak lengkap');ima=await media('jelajah-taman.webp');logo=await media('../cari-vr-180/madani.png').catch(()=>null);setupSphere();setupPanel();placeHud(0,1.11);state.ready=true;renderScene();draw();for(const ray of document.querySelectorAll('[raycaster]'))ray.components.raycaster?.refreshObjects();}
+ catch(e){$('msg').textContent='Gambar tidak dapat dimuatkan. Cuba muat semula.';console.error(e);}
+}
+if(scene.hasLoaded)init();else scene.addEventListener('loaded',init,{once:true});
+setInterval(()=>{if(state.phase!=='play'||state.free)return;if(remain()===0){end(false);return;}const s=state.found.size+'/16 · '+roundTime();if(s!==$('status').textContent){$('status').textContent=s;panelText(state.active[state.focus]);}},250);
+</script></body></html>
